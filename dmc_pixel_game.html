@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DMC: Pixel Motivation</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0d0d12;
+            color: #fff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            height: 100%;
+            max-height: 500px;
+            background: #161622;
+            border: 2px solid #333;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+        .bar-container {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 6px 10px;
+            border: 1px solid #444;
+            border-radius: 4px;
+            min-width: 180px;
+        }
+        .bar-label {
+            font-size: 12px;
+            margin-bottom: 4px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .bar-bg {
+            width: 100%;
+            height: 10px;
+            background: #222;
+            border: 1px solid #555;
+        }
+        #hp-fill {
+            width: 100%;
+            height: 100%;
+            background: #e63946;
+            transition: width 0.1s;
+        }
+        #motivation-fill {
+            width: 0%;
+            height: 100%;
+            background: #3a86ff;
+            transition: width 0.1s;
+        }
+        #style-rank {
+            text-align: right;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000;
+        }
+        #combo-count {
+            font-size: 14px;
+            color: #ccc;
+        }
+        #char-select {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 15, 25, 0.95);
+            padding: 20px;
+            border: 2px solid #555;
+            text-align: center;
+            z-index: 20;
+        }
+        .btn {
+            background: #222;
+            color: #fff;
+            border: 1px solid #666;
+            padding: 10px 20px;
+            margin: 5px;
+            font-family: inherit;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .btn:hover, .btn:active {
+            background: #444;
+        }
+        .btn-vergil { border-color: #3a86ff; color: #70a5ff; }
+        .btn-dante { border-color: #e63946; color: #ff7582; }
+
+        /* Mobile Controls */
+        #mobile-controls {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            right: 15px;
+            height: 120px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #joystick-zone {
+            width: 110px;
+            height: 110px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            position: relative;
+            pointer-events: auto;
+        }
+        #joystick-knob {
+            width: 44px;
+            height: 44px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            position: absolute;
+            top: 31px;
+            left: 31px;
+        }
+        #action-buttons {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+        .act-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            color: #fff;
+            font-weight: bold;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+        .act-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0.95);
+        }
+        #btn-ult {
+            border-color: #3a86ff;
+            color: #70a5ff;
+            opacity: 0.5;
+        }
+        #btn-ult.ready {
+            opacity: 1;
+            box-shadow: 0 0 12px #3a86ff;
+            background: rgba(58, 134, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+    <div id="ui-layer">
+        <div class="bar-container">
+            <div class="bar-label" id="char-name">VERGIL</div>
+            <div class="bar-bg"><div id="hp-fill"></div></div>
+            <div class="bar-label" style="margin-top:6px;">MOTIVATION / DT</div>
+            <div class="bar-bg"><div id="motivation-fill"></div></div>
+        </div>
+        <div id="style-rank">
+            <div id="rank-letter" style="color:#888;">D</div>
+            <div id="combo-count">0 HITS</div>
+        </div>
+    </div>
+
+    <div id="char-select">
+        <h2>CHOOSE YOUR SON OF SPARDA</h2>
+        <p style="font-size:12px; color:#aaa;">PC: WASD/Arrows + J (Attack), K (Dash), L (Ultimate)<br>Mobile: On-screen Joystick & Buttons</p>
+        <button class="btn btn-vergil" onclick="startGame('vergil')">VERGIL (Yamato)</button>
+        <button class="btn btn-dante" onclick="startGame('dante')">DANTE (Rebellion)</button>
+    </div>
+
+    <div id="mobile-controls">
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
+        <div id="action-buttons">
+            <div class="act-btn" id="btn-dash">DASH</div>
+            <div class="act-btn" id="btn-atk">ATK</div>
+            <div class="act-btn" id="btn-ult">ULT</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameRunning = false;
+let character = 'vergil';
+
+const player = {
+    x: 200,
+    y: 350,
+    w: 32,
+    h: 48,
+    vx: 0,
+    vy: 0,
+    speed: 4,
+    facing: 1,
+    hp: 100,
+    maxHp: 100,
+    motivation: 0,
+    maxMotivation: 100,
+    attacking: false,
+    attackTimer: 0,
+    comboStep: 0,
+    dashTimer: 0,
+    ultActive: 0,
+    invuln: 0
+};
+
+let enemies = [];
+let slashes = [];
+let particles = [];
+let comboHits = 0;
+let comboTimer = 0;
+let wave = 1;
+
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (!gameRunning) return;
+    if (e.code === 'KeyJ') triggerAttack();
+    if (e.code === 'KeyK') triggerDash();
+    if (e.code === 'KeyL') triggerUltimate();
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+// Touch Joystick
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyActive = false;
+let joyVec = { x: 0, y: 0 };
+
+joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    joyActive = true;
+    updateJoystick(e.touches[0]);
+});
+joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (joyActive) updateJoystick(e.touches[0]);
+});
+joyZone.addEventListener('touchend', e => {
+    e.preventDefault();
+    joyActive = false;
+    joyVec = { x: 0, y: 0 };
+    joyKnob.style.transform = `translate(0px, 0px)`;
+});
+
+function updateJoystick(touch) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = touch.clientX - cx;
+    let dy = touch.clientY - cy;
+    const maxDist = 35;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx / maxDist;
+    joyVec.y = dy / maxDist;
+}
+
+// Mobile Action Buttons
+document.getElementById('btn-atk').addEventListener('touchstart', e => { e.preventDefault(); triggerAttack(); });
+document.getElementById('btn-dash').addEventListener('touchstart', e => { e.preventDefault(); triggerDash(); });
+document.getElementById('btn-ult').addEventListener('touchstart', e => { e.preventDefault(); triggerUltimate(); });
+
+function startGame(char) {
+    character = char;
+    document.getElementById('char-select').style.display = 'none';
+    document.getElementById('char-name').innerText = char.toUpperCase();
+    document.getElementById('motivation-fill').style.background = char === 'vergil' ? '#3a86ff' : '#ff9f1c';
+    document.getElementById('btn-ult').style.borderColor = char === 'vergil' ? '#3a86ff' : '#ff9f1c';
+    document.getElementById('btn-ult').style.color = char === 'vergil' ? '#70a5ff' : '#ffbf69';
+    
+    player.hp = 100;
+    player.motivation = 0;
+    player.x = 200;
+    player.y = 350;
+    enemies = [];
+    comboHits = 0;
+    wave = 1;
+    spawnWave();
+    gameRunning = true;
+    requestAnimationFrame(loop);
+}
+
+function spawnWave() {
+    const count = 2 + wave;
+    for (let i = 0; i < count; i++) {
+        enemies.push({
+            x: Math.random() > 0.5 ? 760 : 40,
+            y: 260 + Math.random() * 180,
+            w: 30,
+            h: 46,
+            hp: 40 + wave * 10,
+            maxHp: 40 + wave * 10,
+            speed: 1.3 + Math.random() * 0.6,
+            hitFlash: 0,
+            atkCooldown: 60 + Math.random() * 60
+        });
+    }
+}
+
+function triggerAttack() {
+    if (!gameRunning || player.attackTimer > 4) return;
+    player.attacking = true;
+    player.attackTimer = 14;
+    player.comboStep = (player.comboStep % 3) + 1;
+
+    const color = character === 'vergil' ? '#60a5fa' : '#f87171';
+    const range = player.comboStep === 3 ? 85 : 65;
+
+    slashes.push({
+        x: player.x + (player.facing === 1 ? player.w : -range),
+        y: player.y - 5,
+        w: range,
+        h: player.h + 10,
+        timer: 10,
+        color: color,
+        step: player.comboStep
+    });
+
+    // Hit detection
+    enemies.forEach(en => {
+        const hitX = player.facing === 1 ? player.x + player.w : player.x - range;
+        if (en.x < hitX + range && en.x + en.w > hitX && Math.abs(en.y - player.y) < 40) {
+            const dmg = player.comboStep === 3 ? 25 : 15;
+            en.hp -= dmg;
+            en.hitFlash = 6;
+            en.x += player.facing * (player.comboStep === 3 ? 25 : 8);
+            addCombo();
+            spawnParticles(en.x + en.w/2, en.y + en.h/2, color, 8);
+        }
+    });
+}
+
+function triggerDash() {
+    if (!gameRunning || player.dashTimer > 0) return;
+    player.dashTimer = 15;
+    player.invuln = 15;
+    const color = character === 'vergil' ? '#3a86ff' : '#e63946';
+    spawnParticles(player.x + player.w/2, player.y + player.h/2, color, 10);
+}
+
+function triggerUltimate() {
+    if (!gameRunning || player.motivation < 100) return;
+    player.motivation = 0;
+    player.ultActive = 35;
+    player.invuln = 45;
+    
+    const color = character === 'vergil' ? '#93c5fd' : '#fca5a5';
+    
+    // Judgement Cut End / Sin Devil Trigger AoE
+    enemies.forEach(en => {
+        en.hp -= 80;
+        en.hitFlash = 15;
+        addCombo();
+        spawnParticles(en.x + en.w/2, en.y + en.h/2, color, 20);
+    });
+}
+
+function addCombo() {
+    comboHits++;
+    comboTimer = 180;
+    player.motivation = Math.min(100, player.motivation + 12);
+}
+
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8,
+            life: 15 + Math.random() * 10,
+            color
+        });
+    }
+}
+
+function update() {
+    // Movement input
+    let ix = joyVec.x;
+    let iy = joyVec.y;
+    if (keys['KeyA'] || keys['ArrowLeft']) ix = -1;
+    if (keys['KeyD'] || keys['ArrowRight']) ix = 1;
+    if (keys['KeyW'] || keys['ArrowUp']) iy = -1;
+    if (keys['KeyS'] || keys['ArrowDown']) iy = 1;
+
+    if (ix !== 0) player.facing = ix > 0 ? 1 : -1;
+
+    let currentSpeed = player.speed;
+    if (player.dashTimer > 0) {
+        currentSpeed = 12;
+        player.dashTimer--;
+        if (ix === 0 && iy === 0) ix = player.facing;
+    }
+
+    player.x += ix * currentSpeed;
+    player.y += iy * currentSpeed;
+
+    // Arena bounds
+    player.x = Math.max(20, Math.min(canvas.width - player.w - 20, player.x));
+    player.y = Math.max(230, Math.min(canvas.height - player.h - 20, player.y));
+
+    if (player.attackTimer > 0) player.attackTimer--;
+    else player.attacking = false;
+
+    if (player.invuln > 0) player.invuln--;
+    if (player.ultActive > 0) player.ultActive--;
+
+    if (comboTimer > 0) comboTimer--;
+    else comboHits = 0;
+
+    // Enemies AI
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const en = enemies[i];
+        if (en.hp <= 0) {
+            enemies.splice(i, 1);
+            continue;
+        }
+        if (en.hitFlash > 0) en.hitFlash--;
+
+        const dx = player.x - en.x;
+        const dy = player.y - en.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 35) {
+            en.x += (dx / dist) * en.speed;
+            en.y += (dy / dist) * en.speed;
+        } else {
+            en.atkCooldown--;
+            if (en.atkCooldown <= 0) {
+                en.atkCooldown = 90;
+                if (player.invuln <= 0) {
+                    player.hp -= 10;
+                    comboHits = 0;
+                    spawnParticles(player.x + player.w/2, player.y + player.h/2, '#ff0000', 10);
+                }
+            }
+        }
+    }
+
+    if (enemies.length === 0) {
+        wave++;
+        spawnWave();
+    }
+
+    // Slashes & Particles
+    for (let i = slashes.length - 1; i >= 0; i--) {
+        slashes[i].timer--;
+        if (slashes[i].timer <= 0) slashes.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // Check Game Over
+    if (player.hp <= 0) {
+        gameRunning = false;
+        document.getElementById('char-select').style.display = 'block';
+        document.querySelector('#char-select h2').innerText = 'YOU WERE NOT MOTIVATED ENOUGH';
+    }
+
+    updateUI();
+}
+
+function updateUI() {
+    document.getElementById('hp-fill').style.width = Math.max(0, player.hp) + '%';
+    document.getElementById('motivation-fill').style.width = player.motivation + '%';
+    
+    const ultBtn = document.getElementById('btn-ult');
+    if (player.motivation >= 100) ultBtn.classList.add('ready');
+    else ultBtn.classList.remove('ready');
+
+    document.getElementById('combo-count').innerText = `${comboHits} HITS (WAVE ${wave})`;
+    const rankEl = document.getElementById('rank-letter');
+    if (comboHits >= 20) { rankEl.innerText = 'SSS'; rankEl.style.color = '#ffbe0b'; }
+    else if (comboHits >= 15) { rankEl.innerText = 'SS'; rankEl.style.color = '#fb5607'; }
+    else if (comboHits >= 10) { rankEl.innerText = 'S'; rankEl.style.color = '#ff006e'; }
+    else if (comboHits >= 6) { rankEl.innerText = 'A'; rankEl.style.color = '#e63946'; }
+    else if (comboHits >= 3) { rankEl.innerText = 'B'; rankEl.style.color = '#3a86ff'; }
+    else if (comboHits >= 1) { rankEl.innerText = 'C'; rankEl.style.color = '#4cc9f0'; }
+    else { rankEl.innerText = 'D'; rankEl.style.color = '#888'; }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Background / Gothic Pillars
+    ctx.fillStyle = '#1e1e2e';
+    ctx.fillRect(0, 0, canvas.width, 240);
+    ctx.fillStyle = '#14141f';
+    for (let x = 50; x < canvas.width; x += 160) {
+        ctx.fillRect(x, 20, 40, 220);
+    }
+    // Floor
+    ctx.fillStyle = '#252538';
+    ctx.fillRect(0, 240, canvas.width, 260);
+    ctx.strokeStyle = '#32324a';
+    ctx.beginPath();
+    ctx.moveTo(0, 240);
+    ctx.lineTo(canvas.width, 240);
+    ctx.stroke();
+
+    // Ultimate Screen Flash
+    if (player.ultActive > 0) {
+        ctx.fillStyle = character === 'vergil' ? 'rgba(58, 134, 255, 0.25)' : 'rgba(230, 57, 70, 0.25)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+            ctx.beginPath();
+            ctx.moveTo(Math.random() * canvas.width, 0);
+            ctx.lineTo(Math.random() * canvas.width, canvas.height);
+            ctx.stroke();
+        }
+    }
+
+    // Draw Enemies
+    enemies.forEach(en => {
+        ctx.fillStyle = en.hitFlash > 0 ? '#ffffff' : '#6b21a8';
+        ctx.fillRect(en.x, en.y, en.w, en.h);
+        // Eyes
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(en.x + 6, en.y + 10, 6, 4);
+        ctx.fillRect(en.x + 18, en.y + 10, 6, 4);
+        // Enemy HP bar
+        ctx.fillStyle = '#000';
+        ctx.fillRect(en.x, en.y - 8, en.w, 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(en.x, en.y - 8, en.w * (en.hp / en.maxHp), 4);
+    });
+
+    // Draw Player (Pixel Character)
+    if (player.invuln % 4 < 2) {
+        // Coat
+        ctx.fillStyle = character === 'vergil' ? '#1d4ed8' : '#b91c1c';
+        ctx.fillRect(player.x, player.y + 14, player.w, player.h - 14);
+        // Head
+        ctx.fillStyle = '#fed7aa';
+        ctx.fillRect(player.x + 6, player.y + 4, 20, 12);
+        // Hair (White)
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(player.x + 4, player.y, 24, 6);
+        // Weapon
+        ctx.fillStyle = '#cbd5e1';
+        const wx = player.facing === 1 ? player.x + player.w : player.x - 18;
+        ctx.fillRect(wx, player.y + 24, 18, 3);
+    }
+
+    // Draw Slashes
+    slashes.forEach(s => {
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = s.timer / 10;
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.globalAlpha = 1;
+    });
+
+    // Draw Particles
+    particles.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 4, 4);
+    });
+}
+
+function loop() {
+    if (!gameRunning) return;
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
